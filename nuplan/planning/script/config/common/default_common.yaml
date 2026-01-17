@@ -1,6 +1,7 @@
 # Default common configs
 
 defaults:
+  - _self_ # TODO: hydra1.1 以降は, defaults に _self_　がない場合、CLIからの上書きができない
   # Add common items
   - scenario_builder: nuplan_mini
   - scenario_filter: one_continuous_log
