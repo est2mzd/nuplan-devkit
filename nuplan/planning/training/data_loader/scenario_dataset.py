@@ -43,9 +43,26 @@ class ScenarioDataset(torch.utils.data.Dataset):
         :param idx: input index
         :return: model features and targets
         """
-        scenario = self._scenarios[idx]
-
-        features, targets, _ = self._feature_preprocessor.compute_features(scenario)
+        max_attempts = 5
+        attempts = 0
+        while True:
+            scenario = self._scenarios[idx]
+            try:
+                features, targets, _ = self._feature_preprocessor.compute_features(scenario)
+                break
+            except Exception as exc:  # noqa: BLE001
+                token = getattr(scenario, "token", None)
+                log_name = getattr(scenario, "log_name", None)
+                logger.warning(
+                    "Failed to compute features for scenario (token=%s, log=%s). Skipping. Error: %s",
+                    token,
+                    log_name,
+                    exc,
+                )
+                attempts += 1
+                if attempts >= max_attempts:
+                    raise
+                idx = (idx + 1) % len(self._scenarios)
 
         if self._augmentors is not None:
             for augmentor in self._augmentors:

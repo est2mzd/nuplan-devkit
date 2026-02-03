@@ -108,9 +108,12 @@ def build_trainer(cfg: DictConfig) -> pl.Trainer:
 
     callbacks = build_callbacks(cfg)
 
-    plugins = [
-        pl.plugins.DDPPlugin(find_unused_parameters=False, num_nodes=params.num_nodes),
-    ]
+    plugins = []
+    ddp_plugin = getattr(pl.plugins, "DDPPlugin", None)
+    if ddp_plugin is not None:
+        plugins = [ddp_plugin(find_unused_parameters=False, num_nodes=params.num_nodes)]
+    else:
+        logger.warning("DDPPlugin not available in this PyTorch Lightning version; proceeding without plugins.")
 
     loggers = [
         pl.loggers.TensorBoardLogger(
@@ -121,6 +124,7 @@ def build_trainer(cfg: DictConfig) -> pl.Trainer:
             prefix='',
         ),
     ]
+    use_loggers = not ("logger" in params and params.logger is False)
 
     if cfg.lightning.trainer.overfitting.enable:
         OmegaConf.set_struct(cfg, False)
@@ -128,7 +132,9 @@ def build_trainer(cfg: DictConfig) -> pl.Trainer:
         params.check_val_every_n_epoch = params.max_epochs + 1
         OmegaConf.set_struct(cfg, True)
 
-        return pl.Trainer(plugins=plugins, **params)
+        params_dict = OmegaConf.to_container(params, resolve=True)
+        params_dict.pop("logger", None)
+        return pl.Trainer(logger=loggers if use_loggers else False, plugins=plugins, **params_dict)
 
     if cfg.lightning.trainer.checkpoint.resume_training:
         # Resume training from latest checkpoint
@@ -147,11 +153,13 @@ def build_trainer(cfg: DictConfig) -> pl.Trainer:
 
         OmegaConf.set_struct(cfg, True)
 
+    params_dict = OmegaConf.to_container(params, resolve=True)
+    params_dict.pop("logger", None)
     trainer = pl.Trainer(
         callbacks=callbacks,
         plugins=plugins,
-        logger=loggers,
-        **params,
+        logger=loggers if use_loggers else False,
+        **params_dict,
     )
 
     return trainer

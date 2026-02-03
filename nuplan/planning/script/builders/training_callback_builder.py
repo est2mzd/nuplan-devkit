@@ -31,7 +31,13 @@ def build_callbacks(cfg: DictConfig) -> List[pl.Callback]:
             [instantiate(scheduler) for scheduler in cfg.data_augmentation_scheduler.values()]
         )
 
-    if cfg.lightning.trainer.params.gpus:
+    params = cfg.lightning.trainer.params
+    use_gpu = False
+    if "gpus" in params:
+        use_gpu = bool(params.gpus)
+    elif "accelerator" in params:
+        use_gpu = str(params.accelerator) == "gpu"
+    if use_gpu:
         instantiated_callbacks.append(pl.callbacks.GPUStatsMonitor(intra_step_time=True, inter_step_time=True))
 
     logger.info('Building callbacks...DONE!')
